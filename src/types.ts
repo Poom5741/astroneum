@@ -8,6 +8,7 @@ import type { OverlayMode, OverlayTemplate, OverlayCreate } from '@/engine'
 import type { Coordinate, Bounding } from '@/engine'
 import type { LineAttrs, PolygonAttrs, TextAttrs, CircleAttrs } from '@/engine'
 import type { TooltipFeatureStyle, LineType, PolygonType, TooltipShowRule, TooltipShowType, FeatureType, TooltipFeaturePosition, CandleType, CandleTooltipRectPosition } from '@/engine'
+import type { IndicatorCreateTooltipDataSourceParams, IndicatorTooltipData } from '@/engine/component/Indicator'
 import type { DataLoader, DataLoadType, DataLoaderGetBarsParams, DataLoaderSubscribeBarParams } from '@/engine'
 import type { HistoryCacheOptions } from '@/datafeed/HistoryCache'
 import type { FormatDateType, ZoomAnchor } from '@/engine'
@@ -246,6 +247,12 @@ export interface IndicatorPlugin<TOutput> {
    * Astroneum reuses a stable per-indicator vbo and falls back to render2D when WebGL2 is unavailable.
    */
   renderGL?(gl: WebGL2RenderingContext, output: TOutput[], viewport: Viewport, vbo: WebGLBuffer): void
+  /**
+   * Custom tooltip legend source — called every render pass. Lets indicators
+   * without per-bar series values (overlays, level stores) still show live
+   * legend entries instead of "Value: n/a".
+   */
+  createTooltipDataSource?(params: IndicatorCreateTooltipDataSourceParams<TOutput>): Partial<IndicatorTooltipData>
 }
 
 // ---------------------------------------------------------------------------

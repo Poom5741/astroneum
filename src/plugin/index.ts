@@ -172,6 +172,7 @@ export function createIndicatorTemplateFromPlugin<TOutput>(
     name: plugin.name,
     shortName: plugin.shortName ?? plugin.name,
     calcParams: [...(plugin.calcParams ?? [])],
+    createTooltipDataSource: (plugin.createTooltipDataSource as unknown as IndicatorTemplate<NormalizedIndicatorRow, number>['createTooltipDataSource']) ?? null,
     figures: createFigures([DEFAULT_FIGURE_KEY]),
     extendData: {
       [INDICATOR_PLUGIN_RUNTIME_KEY]: {
