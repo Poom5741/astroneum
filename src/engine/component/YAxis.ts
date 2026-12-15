@@ -67,6 +67,13 @@ export default abstract class YAxisImp extends AxisImp implements YAxis {
   private _animVelocityFrom = 0
   private _animVelocityTo = 0
   private _animating = false
+  // Generation token for the spring drive loop. Retargeting invalidates any
+  // previous loop so a dead rAF chain (hidden tab, stalled frame clock) can
+  // never pin the display range to a stale seed forever.
+  private _springGen = 0
+  // Wall-clock timestamp of the last spring step — drives the staleness
+  // fallback in getDisplayRange.
+  private _lastStepTime = 0
   private _prevRealFrom: number | null = null
   private _prevRealTo: number | null = null
   private _lastFrameTime = 0
@@ -543,13 +550,17 @@ export default abstract class YAxisImp extends AxisImp implements YAxis {
         this._animRealTo = realTo
         this._animVelocityFrom = 0
         this._animVelocityTo = 0
-      } else {
-        // New target — spring will chase it each frame
-        if (!this._animating) {
-          this._animating = true
-          this._lastFrameTime = performance.now()
-          this._driveSpring()
-        }
+      } else if (realFrom !== this._prevRealFrom || realTo !== this._prevRealTo) {
+        // New target — spring will chase it each frame. Ticks are rebuilt on every
+        // layout (crosshair moves included), so an unchanged target must not restart
+        // the spring: each restart costs a Main redraw of the whole pane.
+        // Always (re)start the drive on a target change: the generation token
+        // cancels any previous loop, so a stalled loop (rAF chain that stopped
+        // firing — hidden tab, frozen frame clock) cannot keep the display
+        // range pinned to its stale seed while the axis never re-seeds.
+        this._animating = true
+        this._lastFrameTime = performance.now()
+        this._driveSpring()
       }
       this._prevRealFrom = realFrom
       this._prevRealTo = realTo
@@ -577,12 +588,15 @@ export default abstract class YAxisImp extends AxisImp implements YAxis {
   }
 
   private _driveSpring (): void {
+    const gen = ++this._springGen
     const pane = this.getParent()
     const chart = pane.getChart()
     const paneId = pane.getId()
+    this._lastStepTime = performance.now()
     const step = (): void => {
-      if (!this._animating) return
+      if (!this._animating || gen !== this._springGen) return
       const now = performance.now()
+      this._lastStepTime = now
       // Cap wall-clock delta and integrate in small fixed chunks.
       // This removes visible stepping after long frames / GC pauses.
       let dt = Math.min((now - this._lastFrameTime) / 1000, 0.12)
@@ -630,7 +644,20 @@ export default abstract class YAxisImp extends AxisImp implements YAxis {
    * Other code (WebGL renderers etc.) should call this instead of getRange().
    */
   getDisplayRange (): { realFrom: number; realTo: number } {
-    if (this._animating || this._prevRealFrom !== null) {
+    if (this._animating) {
+      // Stale-loop fallback: if the drive loop stopped stepping (rAF chain
+      // dead — hidden tab, frozen frame clock) the spring state would
+      // otherwise stay pinned to its seed and map every price off-canvas.
+      // When no step has run for a while, snap to the committed target.
+      if (performance.now() - this._lastStepTime > 500) {
+        return {
+          realFrom: this._prevRealFrom ?? this._animRealFrom,
+          realTo: this._prevRealTo ?? this._animRealTo
+        }
+      }
+      return { realFrom: this._animRealFrom, realTo: this._animRealTo }
+    }
+    if (this._prevRealFrom !== null) {
       return { realFrom: this._animRealFrom, realTo: this._animRealTo }
     }
     const r = this.getRange()
