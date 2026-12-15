@@ -646,14 +646,22 @@ export default abstract class YAxisImp extends AxisImp implements YAxis {
   getDisplayRange (): { realFrom: number; realTo: number } {
     if (this._animating) {
       // Stale-loop fallback: if the drive loop stopped stepping (rAF chain
-      // dead — hidden tab, frozen frame clock) the spring state would
-      // otherwise stay pinned to its seed and map every price off-canvas.
-      // When no step has run for a while, snap to the committed target.
-      if (performance.now() - this._lastStepTime > 500) {
-        return {
-          realFrom: this._prevRealFrom ?? this._animRealFrom,
-          realTo: this._prevRealTo ?? this._animRealTo
-        }
+      // dead — hidden tab, frozen frame clock) or the spring state is still
+      // at a seed wildly far from the committed target (first seed taken
+      // before async data landed), the spring would map every price far
+      // off-canvas. Snap the spring to the committed target and resume from
+      // there — a single jump instead of a permanently broken axis.
+      const r = this.getRange()
+      const span = Math.max(Math.abs(r.realTo - r.realFrom), 1e-9)
+      const drift = Math.abs(this._animRealFrom - r.realFrom) + Math.abs(this._animRealTo - r.realTo)
+      if (performance.now() - this._lastStepTime > 500 || drift > span * 4) {
+        const targetFrom = this._prevRealFrom ?? r.realFrom
+        const targetTo = this._prevRealTo ?? r.realTo
+        this._animRealFrom = targetFrom
+        this._animRealTo = targetTo
+        this._animVelocityFrom = 0
+        this._animVelocityTo = 0
+        return { realFrom: targetFrom, realTo: targetTo }
       }
       return { realFrom: this._animRealFrom, realTo: this._animRealTo }
     }
