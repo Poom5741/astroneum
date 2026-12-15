@@ -645,7 +645,16 @@ export default abstract class YAxisImp extends AxisImp implements YAxis {
     const realRange = realTo - realFrom
     if (realRange === 0) return 0
     const rate = (realValue - realFrom) / realRange
-    return this.reverse ? rate * height : (1 - rate) * height
+    const pixel = this.reverse ? rate * height : (1 - rate) * height
+    // Bootstrap safety net (same guard as tickCoord): the spring-animated range
+    // can be far from the target range on the first frames (or stall if the rAF
+    // chain dies), which would map every figure far outside the pane and leave
+    // the pane visually empty until the next redraw. Fall back to the target
+    // range mapping whenever the animated result lands outside the viewport.
+    if (!Number.isFinite(pixel) || pixel < -height || pixel > height * 2) {
+      return this._convertToPixelByRange(value, range, height)
+    }
+    return pixel
   }
 
   convertToNicePixel (value: number): number {
