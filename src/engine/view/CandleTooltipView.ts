@@ -367,7 +367,13 @@ export default class CandleTooltipView extends IndicatorTooltipView {
     const tooltipStyles = styles.tooltip
     const { color: textColor, defaultValue, template } = tooltipStyles.legend
     const prev = dataList[dataIndex - 1] ?? null
-    const current = dataList[dataIndex]
+    // Guard: crosshair/dataIndex can point past the data list (right blank
+    // space while panes are still settling). Fall back to the last bar; if the
+    // list is empty there is nothing to draw.
+    const current = dataList[dataIndex] ?? dataList[dataList.length - 1] ?? null
+    if (current === null) {
+      return []
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- ignore
     const prevClose = prev?.close ?? current.close

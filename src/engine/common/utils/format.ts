@@ -45,9 +45,22 @@ export function formatValue (data: unknown, key: string, defaultValue?: unknown)
   return defaultValue ?? '--'
 }
 
+const INVALID_DATE_PARTS: Record<string, string> = { YYYY: '--', MM: '--', DD: '--', HH: '--', mm: '--', ss: '--' }
+
 export function formatTimestampToDateTime (dateTimeFormat: Intl.DateTimeFormat, timestamp: number): DateTime {
   const date: Record<string, string> = {}
-  dateTimeFormat.formatToParts(new Date(timestamp)).forEach(({ type, value }) => {
+  // Guard: an invalid/missing timestamp (undefined/NaN from a crosshair that
+  // points past the data list, or a tick in an empty time range) must never
+  // throw "Invalid time value" out of layout/tooltip code paths — yield an
+  // empty '--' date instead so tick build and tooltips degrade gracefully.
+  if (!isNumber(timestamp)) {
+    return { ...INVALID_DATE_PARTS } as unknown as DateTime
+  }
+  const dateValue = new Date(timestamp)
+  if (Number.isNaN(dateValue.getTime())) {
+    return { ...INVALID_DATE_PARTS } as unknown as DateTime
+  }
+  dateTimeFormat.formatToParts(dateValue).forEach(({ type, value }) => {
     switch (type) {
       case 'year': {
         date.YYYY = value
