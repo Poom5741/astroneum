@@ -78,6 +78,17 @@ export default class CandleBarView extends ChildrenView {
   private _drawWithWebGL (
     candleBarOptions: CandleBarOptions
   ): boolean {
+    // HOTFIX (gold-terminal): the GPU/worker overlay canvas renders nothing
+    // visible in real Chrome and its opaque layer blanks the pane, hiding
+    // candles AND the indicator-line canvases beneath it. The original
+    // Canvas2D figure path draws correctly — bypass the GPU path entirely
+    // until the renderer is fixed.
+    return false
+  }
+
+  private _drawWithWebGLDisabled (
+    candleBarOptions: CandleBarOptions
+  ): boolean {
     const { type, styles } = candleBarOptions
 
     const widget     = this.getWidget()
