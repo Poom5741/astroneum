@@ -2,7 +2,8 @@
 node_modules/
 
 # Build outputs
-dist/
+# dist/ is intentionally TRACKED on this branch: git-URL installs (npm
+# github:...#sha) need a committed build, and there is no prepare script.
 website/
 
 # Vite / VitePress cache
